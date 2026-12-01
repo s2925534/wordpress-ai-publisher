@@ -9,6 +9,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/docker-publish.yml"
+  workflow_dispatch: {}
 
 env:
   REGISTRY: ghcr.io
@@ -17,7 +18,9 @@ env:
 jobs:
   build-and-push:
     name: Build and push
-    runs-on: ubuntu-latest
+    # NAS self-hosted runners when CI_RUNNER == 'nas' (VDEV-33); GitHub-hosted otherwise.
+    runs-on: ${{ vars.CI_RUNNER == 'nas' && fromJSON('["self-hosted","nas"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -55,3 +58,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Layer cache cuts rebuild time (and billed minutes) on GitHub-hosted
+          # runs; the NAS runners keep a local layer cache in their dind volume.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
